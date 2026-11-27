@@ -59,6 +59,8 @@ class Speaker:
 
 
 class VoskListener:
+    device = ""
+
     def __init__(self, model_path: str) -> None:
         import sounddevice  # noqa: F401
         from vosk import KaldiRecognizer, Model, SetLogLevel
@@ -74,7 +76,8 @@ class VoskListener:
         """Генератор: ('partial', text) во время речи и ('final', text) по её окончании."""
         import sounddevice as sd
         q: queue.Queue[bytes] = queue.Queue()
-        with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=1600, dtype="int16",
+        from .asr import stream_args
+        with sd.RawInputStream(**stream_args(self.device), samplerate=SAMPLE_RATE, blocksize=1600, dtype="int16",
                                channels=1, callback=lambda d, *_: q.put(bytes(d))):
             last_partial = ""
             while not stop.is_set():
@@ -98,6 +101,8 @@ class VoskListener:
 class WhisperListener:
     """faster-whisper + простая энергетическая детекция конца фразы."""
 
+    device = ""
+
     def __init__(self, model_name: str = "base", language: str = "ru") -> None:
         from faster_whisper import WhisperModel
         from .models import MODELS_DIR
@@ -112,7 +117,8 @@ class WhisperListener:
         import sounddevice as sd
         q: queue.Queue = queue.Queue()
         block = int(SAMPLE_RATE * 0.1)
-        with sd.InputStream(samplerate=SAMPLE_RATE, blocksize=block, dtype="float32",
+        from .asr import stream_args
+        with sd.InputStream(**stream_args(self.device), samplerate=SAMPLE_RATE, blocksize=block, dtype="float32",
                             channels=1, callback=lambda d, *_: q.put(d.copy().ravel())):
             buf, silence, speaking = [], 0, False
             while not stop.is_set():
@@ -143,8 +149,13 @@ def make_listener(cfg: dict, mic=None):
     backend = cfg.get("speech_backend", "gigaam")
     if backend == "gigaam":
         from .asr import GigaListener
-        return GigaListener(int(cfg.get("asr_threads", 0)), mic)
+        listener = GigaListener(int(cfg.get("asr_threads", 0)), mic, cfg.get("mic_device", ""))
+        listener.engine.recognizer.mic_filter = cfg.get("mic_filter", "none")
+        return listener
     if backend == "whisper":
-        return WhisperListener(cfg.get("whisper_model", "base"), cfg.get("language", "ru"))
-    from .core import ROOT
-    return VoskListener(str(ROOT / cfg["vosk_model"]))
+        listener = WhisperListener(cfg.get("whisper_model", "base"), cfg.get("language", "ru"))
+    else:
+        from .core import ROOT
+        listener = VoskListener(str(ROOT / cfg["vosk_model"]))
+    listener.device = cfg.get("mic_device", "")
+    return listener

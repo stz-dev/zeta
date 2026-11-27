@@ -63,6 +63,27 @@ def clean_transcript(text: str) -> str:
     return re.sub(r"[.…!?]+$", "", t).strip(" ,;")
 
 
+MIC_FILTERS = ("none", "highpass", "normalize")
+
+
+def apply_filter(samples: np.ndarray, mode: str) -> np.ndarray:
+    """Необязательная обработка звука под конкретный микрофон; нужный режим выбирает tools/mic_setup.py замером.
+
+    highpass  — срезает гул ниже ~80 Гц (вентилятор, стук по столу);
+    normalize — подтягивает тихую запись по громкости (не больше чем в 10 раз).
+    """
+    x = np.asarray(samples, dtype=np.float32)
+    if x.size == 0 or mode not in ("highpass", "normalize"):
+        return x
+    if mode == "normalize":
+        peak = float(np.max(np.abs(x - x.mean())))
+        return x if peak < 1e-4 else ((x - x.mean()) * min(10.0, 0.9 / peak)).astype(np.float32)
+    spectrum = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(x.size, 1 / SAMPLE_RATE)
+    spectrum *= np.clip((freqs - 60) / 40, 0, 1)                 # плавный переход 60…100 Гц
+    return np.fft.irfft(spectrum, x.size).astype(np.float32)
+
+
 def prepare(samples: np.ndarray) -> np.ndarray:
     """Подготовка звука: убрать постоянную составляющую и добавить тишину по краям.
 
@@ -96,13 +117,14 @@ class Recognizer:
         import sherpa_onnx
         f = _files(directory)
         self.threads = threads or default_threads()
+        self.mic_filter = "none"
         self._rec = sherpa_onnx.OfflineRecognizer.from_transducer(
             f["encoder"], f["decoder"], f["joiner"], f["tokens"], num_threads=self.threads, model_type="nemo_transducer")
         self._lock = threading.Lock()
         self.transcribe(np.zeros(SAMPLE_RATE // 2, dtype=np.float32))     # прогрев: первый вызов в разы медленнее
 
     def transcribe(self, samples: np.ndarray) -> str:
-        audio = prepare(samples)
+        audio = prepare(apply_filter(samples, self.mic_filter))
         with self._lock:
             stream = self._rec.create_stream()
             stream.accept_waveform(SAMPLE_RATE, audio)
@@ -231,11 +253,43 @@ class HoldSession:
 
 
 # ============================ микрофон ============================
+HOST_APIS = ("MME", "Windows DirectSound", "Windows WASAPI")    # WDM-KS захватывает устройство монопольно — не берём
+VIRTUAL_INPUTS = ("sound mapper", "переназначение", "первичный драйвер", "primary sound", "stereo mix", "стерео микшер")
+
+
+def list_mics() -> list[dict]:
+    """Настоящие устройства записи: [{id: «имя|драйвер», name, api, index}]. id не меняется при перезагрузке."""
+    import sounddevice as sd
+    apis = sd.query_hostapis()
+    out = []
+    for index, d in enumerate(sd.query_devices()):
+        api = apis[d["hostapi"]]["name"]
+        if d["max_input_channels"] < 1 or api not in HOST_APIS or any(v in d["name"].lower() for v in VIRTUAL_INPUTS):
+            continue
+        out.append({"id": f"{d['name']}|{api}", "name": d["name"], "api": api, "index": index})
+    return out
+
+
+def stream_args(device: str) -> dict:
+    """Параметры sd.InputStream для сохранённого микрофона. Пусто или не найден — устройство по умолчанию."""
+    if not device:
+        return {}
+    found = next((m for m in list_mics() if m["id"] == device), None)
+    if not found:
+        return {}
+    args: dict = {"device": found["index"]}
+    if found["api"] == "Windows WASAPI":
+        import sounddevice as sd
+        args["extra_settings"] = sd.WasapiSettings(auto_convert=True)   # чтобы Windows сама отдала 16 кГц
+    return args
+
+
 class Microphone:
     """Постоянно открытый поток 16 кГц с пред-буфером. Звук никуда не пишется: пока никто не слушает,
     в памяти лежат только последние доли секунды."""
 
-    def __init__(self, preroll: float = PREROLL) -> None:
+    def __init__(self, preroll: float = PREROLL, device: str = "") -> None:
+        self.device = device
         self._ring: deque = deque(maxlen=max(1, int(preroll * SAMPLE_RATE / BLOCK)))
         self._subs: list[queue.Queue] = []
         self._lock = threading.Lock()
@@ -255,9 +309,16 @@ class Microphone:
     def start(self) -> None:
         if self._stream is None:
             import sounddevice as sd
-            stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK,
-                                    latency="low", callback=self._callback)
-            stream.start()
+            base = dict(samplerate=SAMPLE_RATE, channels=1, dtype="float32", blocksize=BLOCK, latency="low",
+                        callback=self._callback)
+            try:
+                stream = sd.InputStream(**base, **stream_args(self.device))
+                stream.start()
+            except sd.PortAudioError:
+                if not self.device:
+                    raise
+                stream = sd.InputStream(**base)          # выбранный микрофон занят или отключён — берём обычный
+                stream.start()
             self._stream = stream
 
     def stop(self) -> None:
@@ -287,9 +348,9 @@ class Microphone:
 class GigaListener:
     """Совместим с остальными движками: listen(stop) -> ('level'|'partial'|'final', значение)."""
 
-    def __init__(self, threads: int = 0, mic: Microphone | None = None) -> None:
+    def __init__(self, threads: int = 0, mic: Microphone | None = None, device: str = "") -> None:
         self.engine = get_engine(threads)
-        self.mic = mic or Microphone()
+        self.mic = mic or Microphone(device=device)
 
     def listen(self, stop: threading.Event):
         own = not self.mic.running

@@ -609,7 +609,15 @@ function renderSettings() {
   /* ---- распознавание речи ---- */
   const vosk = txt(st.vosk_model, "models/…", "260px");
   vosk.onchange = () => setSetting("vosk_model", vosk.value);
+  const mics = h("select", "txt"); mics.style.width = "330px";
+  [{ id: "", title: "По умолчанию (как в Windows)" }, ...(S.voice?.mics || [])].forEach(m => {
+    const o = h("option", "", esc(m.title)); o.value = m.id; mics.appendChild(o);
+  });
+  mics.value = st.mic_device || ""; mics.onchange = () => { st.mic_device = mics.value; setSetting("mic_device", mics.value); };
   rootEl.appendChild(card("Распознавание речи",
+    row("Микрофон", "Какое устройство и через какой драйвер слушать. Лучший вариант подбирает tools/mic_setup.py", mics),
+    row("Обработка звука", "Обычно лучше «Нет»; меняйте, только если замер показал пользу",
+      seg([["none", "Нет"], ["highpass", "Срез гула"], ["normalize", "Громкость"]], st.mic_filter, v => { st.mic_filter = v; setSetting("mic_filter", v); })),
     row("Движок", "GigaAM — самый точный на русском и быстрый; Vosk и Whisper — запасные", seg([["gigaam", "GigaAM"], ["vosk", "Vosk"], ["whisper", "Whisper"]], st.speech_backend, async v => { await setSetting("speech_backend", v); updateHint(); })),
     row("Удерживать и говорить", "Держи клавишу, говори, отпусти — команда выполнится сразу. Работает из любого окна (GigaAM)",
       seg(Object.entries(PTT_LABELS), st.ptt_key, async v => { await setSetting("ptt_key", v); st.ptt_key = v; updateHint(); })),

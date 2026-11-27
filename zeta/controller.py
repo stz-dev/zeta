@@ -72,6 +72,8 @@ SETTINGS = {  # ключ -> валидатор/приведение типа
     "speech_backend": lambda v: v if v in ("gigaam", "vosk", "whisper") else "gigaam",
     "ptt_key": lambda v: v if v in PTT_KEYS else "right ctrl",
     "mic_warm": bool,
+    "mic_device": lambda v: str(v)[:200],
+    "mic_filter": _choice("none", "highpass", "normalize"),
     "whisper_model": lambda v: v if v in ("tiny", "base", "small") else "base",
     "vosk_model": lambda v: str(v)[:260],
     "assistant_name": lambda v: (str(v).strip()[:24] or "Zeta"),
@@ -175,7 +177,7 @@ class Controller:
             "plugins": self.plugins_info(), "models": self.models_info(),
             "chat": self.chat, "context": self.context_info(), "tts": self.tts_info(),
             "autostart": self.autostart_enabled(), "memory": self.memory_info(), "apps": self.apps_info(),
-            "voice": {"ready": self.engine is not None, "ptt_keys": list(PTT_KEYS)},
+            "voice": {"ready": self.engine is not None, "ptt_keys": list(PTT_KEYS), "mics": self.mics_info()},
             "plugin_errors": list(self.zeta.errors), "actions": declarative.ACTION_LABELS,
         }
 
@@ -289,9 +291,17 @@ class Controller:
             self.load_semantic()
         elif key == "context" and not v:
             self.zeta.clear_context()
+        elif key == "mic_device":
+            if self.microphone is not None and self.mic == "off":
+                self.microphone.stop()
+                self.microphone = None                    # откроется заново уже с новым устройством
+            elif self.mic != "off":
+                self.emit("toast", text="Перезапусти микрофон, чтобы применить", level="info")
+        elif key == "mic_filter":
+            self._apply_mic_filter()
         self.emit("settings", key=key, value=v)
         self.emit("badges", semantic=self.zeta.semantic is not None and bool(self.cfg.get("semantic", True)))
-        if key in ("speech_backend", "mic_warm", "ptt_key"):
+        if key in ("speech_backend", "mic_warm", "ptt_key", "mic_device"):
             self.prepare_voice()
         if self.mic != "off" and key in ("speech_backend", "whisper_model", "vosk_model"):
             self.emit("toast", text="Перезапусти микрофон, чтобы применить", level="info")
@@ -644,8 +654,15 @@ class Controller:
     def _get_microphone(self):
         if self.microphone is None:
             from .asr import Microphone
-            self.microphone = Microphone()
+            self.microphone = Microphone(device=self.cfg.get("mic_device", ""))
         return self.microphone
+
+    def mics_info(self) -> list[dict]:
+        try:
+            from .asr import list_mics
+            return [{"id": m["id"], "title": f"{m['name']} — {m['api'].replace('Windows ', '')}"} for m in list_mics()]
+        except Exception:  # noqa: BLE001  — без звуковой подсистемы настройки всё равно должны открываться
+            return []
 
     def _load_engine(self):
         from .asr import get_engine
@@ -665,6 +682,7 @@ class Controller:
             try:
                 if self.engine is None:
                     self.engine = self._load_engine()
+                self._apply_mic_filter()
                 if warm:
                     self._get_microphone().start()
                 self.emit("voice_ready", ready=True, warm=bool(warm))
@@ -673,6 +691,11 @@ class Controller:
             finally:
                 self._engine_loading = False
         threading.Thread(target=work, daemon=True).start()
+
+    def _apply_mic_filter(self) -> None:
+        recognizer = getattr(self.engine, "recognizer", None)
+        if recognizer is not None:
+            recognizer.mic_filter = self.cfg.get("mic_filter", "none")
 
     # --- удержание клавиши ---
     def ptt_down(self) -> bool:

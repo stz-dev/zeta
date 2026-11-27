@@ -42,6 +42,8 @@ DEFAULT_CONFIG = {
     "speech_backend": "gigaam",          # gigaam (точный и быстрый) | vosk | whisper
     "ptt_key": "right ctrl",             # удерживать и говорить: right ctrl | right alt | right shift | f8 | f9 | scroll lock | off
     "mic_warm": True,                    # держать микрофон наготове, чтобы не терять первый слог (звук не сохраняется)
+    "mic_device": "",                    # «имя|драйвер»; пусто — микрофон по умолчанию (подбирает tools/mic_setup.py)
+    "mic_filter": "none",                # none | highpass | normalize
     "asr_threads": 0,                    # 0 — по числу физических ядер
     "vosk_model": "models/vosk-model-small-ru-0.22",
     "whisper_model": "base",              # tiny | base | small ...
