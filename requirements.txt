@@ -1,0 +1,13 @@
+rapidfuzz>=3.0
+sounddevice
+numpy
+requests
+onnxruntime
+tokenizers
+huggingface_hub
+keyboard
+vosk                 # потоковое офлайн-распознавание речи (рекомендуется)
+faster-whisper       # опционально: более точное распознавание
+pyttsx3              # запасной голос Windows (SAPI5)
+sherpa-onnx==1.12.40 # распознавание GigaAM и нейросетевой голос Piper; версии 2.x убрали фонемный фронтенд
+pytest

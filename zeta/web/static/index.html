@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru" data-accent="violet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zeta</title>
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+<div class="grain"></div>
+
+<div class="shell">
+  <!-- ============ боковая панель ============ -->
+  <aside class="side glass">
+    <div class="brand">
+      <div class="orb" style="--s:44px" id="brandOrb"></div>
+      <div class="brand-t"><b data-name>Zeta</b><small>офлайн-ассистент</small></div>
+    </div>
+    <nav>
+      <button class="nav active" data-view="chat">
+        <svg class="i" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Чат</span>
+      </button>
+      <button class="nav" data-view="plugins">
+        <svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg><span>Плагины</span>
+      </button>
+      <button class="nav" data-view="apps">
+        <svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><line x1="3" y1="9" x2="21" y2="9"/><circle cx="6.5" cy="6.5" r=".6"/><circle cx="9" cy="6.5" r=".6"/></svg><span>Приложения</span>
+      </button>
+      <button class="nav" data-view="memory">
+        <svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span>Память</span>
+      </button>
+      <button class="nav" data-view="settings">
+        <svg class="i" viewBox="0 0 24 24"><line x1="21" y1="4" x2="14" y2="4"/><line x1="10" y1="4" x2="3" y2="4"/><line x1="21" y1="12" x2="12" y2="12"/><line x1="8" y1="12" x2="3" y2="12"/><line x1="21" y1="20" x2="16" y2="20"/><line x1="12" y1="20" x2="3" y2="20"/><line x1="14" y1="2" x2="14" y2="6"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="16" y1="18" x2="16" y2="22"/></svg><span>Настройки</span>
+      </button>
+      <span class="nav-glow" id="navGlow"></span>
+    </nav>
+    <div class="grow"></div>
+    <div class="status">
+      <div class="chip" id="stMic"><i class="dot"></i><span>Микрофон выключен</span></div>
+      <div class="chip" id="stSem"><i class="dot"></i><span>Смысловой поиск: нет</span></div>
+    </div>
+    <div class="hint" id="pttHint"></div>
+  </aside>
+
+  <main class="main">
+    <!-- ============ ЧАТ ============ -->
+    <section class="view panel glass active" id="view-chat">
+      <header class="vh">
+        <div class="vh-left">
+          <div class="orb presence" id="presence"></div>
+          <div><h1>Чат</h1><p class="sub" id="chatSub">Пиши или говори — команды выполняются сразу</p></div>
+        </div>
+        <div class="vh-right">
+          <button class="stop" id="stopSpeak" title="Остановить озвучку (Esc)"><span class="eq"><i></i><i></i><i></i><i></i></span>Говорю · стоп</button>
+          <button class="btn ghost sm" id="palBtn" title="Палитра команд (Ctrl+K)"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Команды <kbd>Ctrl K</kbd></button>
+          <span class="badge" id="semBadge"><i class="dot"></i><span>Смысловой поиск выключен</span></span>
+          <button class="btn ghost sm" id="clearChat" title="Очистить чат">
+            <svg class="i" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>Очистить
+          </button>
+        </div>
+      </header>
+
+      <div class="scroll" id="scroll">
+        <div class="hero" id="hero">
+          <div class="orb" style="--s:150px" id="heroOrb"></div>
+          <h2>Привет, я <span class="grad" data-name>Zeta</span></h2>
+          <p>Офлайн-ассистент для твоего компьютера.<br>Напиши команду или скажи её вслух.</p>
+          <div class="suggest" id="suggest"></div>
+        </div>
+        <div class="msgs" id="msgs"></div>
+      </div>
+
+      <div class="ctxbar" id="ctxbar">
+        <span class="ctx-l"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>Контекст</span>
+        <div class="ctx-chips" id="ctxChips"></div>
+        <button class="btn ghost xs" id="ctxRepeat"><svg class="i" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>Повторить</button>
+        <button class="icon-btn" id="ctxClear" title="Очистить контекст"><svg class="i" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="input-wrap" id="inputWrap">
+          <input id="input" type="text" spellcheck="false" placeholder="Напиши команду…" maxlength="500">
+          <canvas id="wave"></canvas>
+          <div class="wave-text" id="waveText"></div>
+        </div>
+        <button type="submit" class="send" id="send" aria-label="Отправить">
+          <svg class="i" viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        </button>
+        <button type="button" class="micbtn" id="mic" aria-label="Микрофон" title="Клик — слушать до паузы · удерживать — говорить, пока держишь">
+          <span class="ring"></span><span class="ring r2"></span>
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- ============ ПЛАГИНЫ ============ -->
+    <section class="view panel glass" id="view-plugins">
+      <header class="vh">
+        <div><h1>Плагины</h1><p class="sub" id="plugSub"></p></div>
+        <div class="vh-right">
+          <button class="btn ghost sm" id="plReload"><svg class="i" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Перезагрузить</button>
+          <button class="btn ghost sm" id="plFolder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Папка</button>
+          <button class="btn ghost sm" id="plNew" title="Заготовка плагина на Python: для сложной логики"><svg class="i" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Python</button>
+          <button class="btn primary sm" id="plCreate"><svg class="i" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Создать плагин</button>
+        </div>
+      </header>
+      <div class="toolbar">
+        <label class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="plSearch" placeholder="Поиск по плагинам и фразам" spellcheck="false"></label>
+        <div class="chips" id="plCats"></div>
+      </div>
+      <div class="scroll"><div class="errs" id="plErrs"></div><div class="cards" id="cards"></div></div>
+    </section>
+
+    <!-- ============ ПРИЛОЖЕНИЯ ============ -->
+    <section class="view panel glass" id="view-apps">
+      <header class="vh">
+        <div><h1>Приложения и сайты</h1><p class="sub">Скажи «открой …» — и откроется. Добавь свои программы, файлы, папки и сайты</p></div>
+      </header>
+      <div class="scroll"><div class="apps" id="appsBody"></div></div>
+    </section>
+
+    <!-- ============ ПАМЯТЬ ============ -->
+    <section class="view panel glass" id="view-memory">
+      <header class="vh">
+        <div><h1>Память</h1><p class="sub" id="memSub">Что ассистент помнит о тебе — даже после перезапуска</p></div>
+        <div class="vh-right">
+          <span class="memtop"><span>Помнить</span><button class="sw" id="memSwitch" role="switch" aria-checked="true"><i></i></button></span>
+          <button class="btn danger sm" id="memClear"><svg class="i" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Стереть всё</button>
+        </div>
+      </header>
+      <div class="scroll"><div class="mem" id="memBody"></div></div>
+    </section>
+
+    <!-- ============ НАСТРОЙКИ ============ -->
+    <section class="view panel glass" id="view-settings">
+      <header class="vh"><div><h1>Настройки</h1><p class="sub">Всё сохраняется сразу</p></div></header>
+      <div class="scroll"><div class="sets" id="sets"></div></div>
+    </section>
+  </main>
+</div>
+
+<div id="pal"><div class="pal"><div class="pal-in"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="palIn" placeholder="Найти команду…" spellcheck="false" autocomplete="off"><kbd>Esc</kbd></div><ul id="palList"></ul><div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> выбрать</span><span><kbd>Enter</kbd> выполнить / подставить</span></div></div></div>
+<div id="builder"></div>
+<div id="toasts"></div>
+<div id="dl" class="dl glass"></div>
+<div id="modal"></div>
+
+<script>window.ZETA_TOKEN = "__TOKEN__";</script>
+<script src="/static/app.js"></script>
+<script src="/static/apps.js"></script>
+<script src="/static/builder.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# личные данные пользователя — в репозиторий не попадают
+data/
+notes.txt
+config.json
+.env
+*.local.json
+# скачиваемые модели и сборки
+models/
+dist/
+build/
+*.spec
+*.part
+build.log
+# служебное
+__pycache__/
+*.py[cod]
+.pytest_cache/
+graphify-out/
+.claude/
+plugins/.deleted/

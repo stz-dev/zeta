@@ -1,0 +1,15 @@
+# личные данные пользователя
+data/
+notes.txt
+config.json
+# модели, сборки, кэш
+models/
+dist/
+build/
+*.spec
+__pycache__/
+.pytest_cache/
+assets/
+graphify-out/
+.claude/
+plugins/.deleted/
