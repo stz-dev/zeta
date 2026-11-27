@@ -111,12 +111,11 @@ def title(device: str) -> str:
 def windows_volume():
     """Регулятор уровня записи Windows (устройство по умолчанию) или None."""
     try:
-        from ctypes import POINTER, cast
-
         from comtypes import CLSCTX_ALL
         from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
         interface = AudioUtilities.GetMicrophone().Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
-        return cast(interface, POINTER(IAudioEndpointVolume))
+        # QueryInterface, а не ctypes.cast: cast не увеличивает счётчик ссылок и объект освобождался дважды
+        return interface.QueryInterface(IAudioEndpointVolume)
     except Exception:  # noqa: BLE001
         return None
 
