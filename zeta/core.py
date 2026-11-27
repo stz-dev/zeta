@@ -497,7 +497,13 @@ class Assistant:
         if len(cands) < 2 or self.semantic is None or not self.config.get("semantic", True):
             return cands
         top = cands[0][1].score
-        group = [c for c in cands if top - c[1].score < 0.03]
+        # смысл не должен ставить свободный «переведи {text}» впереди конкретного «переведи {n:int} {src:w}»
+        typed = cands[0][1].typed
+        group = []
+        for c in cands:
+            if top - c[1].score >= 0.03 or (typed and not c[1].typed):
+                break
+            group.append(c)
         if len(group) < 2:
             return cands
         try:

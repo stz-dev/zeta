@@ -124,6 +124,11 @@ class Pattern:
     def literal_count(self) -> int:
         return sum(1 for p in self.parts if p[0] == "lit")
 
+    @property
+    def typed_count(self) -> int:
+        """Слоты с ограничением (число, одно слово): такой шаблон конкретнее, чем свободный {text}."""
+        return sum(1 for p in self.parts if p[0] == "slot" and p[2] != "str")
+
 
 @dataclass
 class Match:
@@ -131,6 +136,7 @@ class Match:
     args: dict
     pattern: str
     literals: int = 0
+    typed: int = 0
 
 
 def _match(parts, toks, i, j, memo):
@@ -225,11 +231,11 @@ class CommandRouter:
             for pat in cmd.patterns:
                 m = match_pattern(pat, toks)
                 if m and m.score >= MIN_SCORE and (best is None or (m.score, pat.literal_count) > (best.score, best.literals)):
-                    m.literals = pat.literal_count
+                    m.literals, m.typed = pat.literal_count, pat.typed_count
                     best = m
             if best:
                 out.append((cmd, best))
-        out.sort(key=lambda cm: (-cm[1].score, -cm[1].literals))
+        out.sort(key=lambda cm: (-cm[1].score, -cm[1].literals, -cm[1].typed))
         return out[:limit]
 
     def parse(self, text: str):

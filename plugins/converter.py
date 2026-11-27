@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from zeta.api import Plugin, Skip
 
-plugin = Plugin("converter", "Единицы измерения, температура, проценты, скидки и чаевые", version="1.0", icon="🧮",
+plugin = Plugin("converter", "Единицы измерения, температура, проценты, скидки и чаевые", version="1.1", icon="🧮",
                 category="Продуктивность", author="Zeta", title="Конвертер и проценты")
 
 # основа слова -> (величина, коэффициент к базовой единице). Длинные основы проверяются первыми.
@@ -21,9 +21,24 @@ ORDER = sorted(UNITS, key=len, reverse=True)
 BASE_NAMES = {"длина": "м", "масса": "кг", "объём": "л", "данные": "байт"}
 
 
+# так единицы приходят из распознавания речи: сокращениями («2 л в мл») или недослышанные «мили»
+ALIASES = {"км": "километр", "м": "метр", "см": "сантиметр", "мм": "миллиметр", "кг": "килограмм", "г": "грамм", "грам": "грамм",
+           "мл": "миллилитр", "л": "литр", "мели": "мил", "меле": "мил", "мель": "мил", "мел": "мил"}
+SHOWN = {"километр": "км", "метр": "м", "сантиметр": "см", "миллиметр": "мм", "килограмм": "кг", "грамм": "г",
+         "миллилитр": "мл", "литр": "л", "мил": "миль", "фут": "футов", "дюйм": "дюймов", "фунт": "фунтов", "галлон": "галлонов"}
+# во что переводить, если вторую единицу не назвали (или она потерялась при распознавании)
+DEFAULT_TARGET = {"километр": "мил", "мил": "километр", "метр": "фут", "фут": "метр", "сантиметр": "дюйм",
+                  "дюйм": "сантиметр", "килограмм": "фунт", "фунт": "килограмм", "литр": "галлон", "галлон": "литр"}
+
+
+def _key(word: str) -> str | None:
+    w = word.lower().replace("ё", "е").strip(" .")
+    return ALIASES.get(w) or next((k for k in ORDER if w.startswith(k)), None)
+
+
 def _unit(word: str):
-    w = word.lower().replace("ё", "е")
-    return next((UNITS[k] for k in ORDER if w.startswith(k)), None)
+    key = _key(word)
+    return UNITS[key] if key else None
 
 
 def _fmt(x: float) -> str:
@@ -31,6 +46,7 @@ def _fmt(x: float) -> str:
 
 
 @plugin.command("переведи {n:int} {src:w} в {dst:w}", "сколько будет {n:int} {src:w} в {dst:w}", "convert {n:int} {src:w} to {dst:w}",
+                "переведи {n:int} {src:w} {dst:w}",
                 description="Длина, масса, объём, данные: «переведи 5 километров в мили»")
 def convert(ctx, n, src, dst):
     a, b = _unit(src), _unit(dst)
@@ -38,7 +54,18 @@ def convert(ctx, n, src, dst):
         raise Skip(f"Не знаю единицу: {src if not a else dst}")    # возможно, это «переведи {текст}» на другой язык
     if a[0] != b[0]:
         return f"Не могу перевести {src} в {dst}: это разные величины"
-    return f"{n} {src} = {_fmt(n * a[1] / b[1])} {dst}"
+    shown = SHOWN.get(_key(dst), dst) if dst.lower().strip(" .") in ALIASES else dst
+    return f"{n} {src} = {_fmt(n * a[1] / b[1])} {shown}"
+
+
+@plugin.command("переведи {n:int} {src:w}", "переведи {n:int} {src:w} в", description="Без второй единицы: «переведи 5 километров»")
+def convert_default(ctx, n, src):
+    key = _key(src)
+    target = DEFAULT_TARGET.get(key)
+    if not target:
+        raise Skip(f"Не знаю, во что переводить: {src}")
+    value = n * UNITS[key][1] / UNITS[target][1]
+    return f"{n} {src} = {_fmt(value)} {SHOWN[target]}"
 
 
 @plugin.command("переведи {n:int} градусов цельсия в фаренгейты", "сколько будет {n:int} градусов цельсия в фаренгейтах")
