@@ -109,7 +109,7 @@ function updateState() {
   const label = speaking ? "Говорю…" : listening ? "Слушаю…" : busyTyping ? "Думаю…" : null;
   $("#chatSub").textContent = label || (S.context && S.context.enabled && S.context.slots && S.context.items.length
     ? "Можно уточнить: «а на 10 минут», «а для калькулятора»" : "Пиши или говори — команды выполняются сразу");
-  $("#chatSub").style.color = label ? "var(--c2)" : "";
+  $("#chatSub").style.color = label ? "var(--primary)" : "";
   orbs().forEach(o => { o.classList.toggle("speaking", speaking); o.classList.toggle("thinking", !speaking && busyTyping); });
   [$("#heroOrb"), $("#brandOrb"), $("#presence")].forEach(o => o.classList.toggle("listening", listening && !speaking));
 }
@@ -327,6 +327,20 @@ document.addEventListener("pointermove", e => {
   s.style.setProperty("--mx", (e.clientX - r.left) + "px"); s.style.setProperty("--my", (e.clientY - r.top) + "px");
 }, { passive: true });
 
+/* ===================== ripple (MD3) ===================== */
+const RIPPLE = ".btn, .nav, .cat, .seg button, .sg, .ctx-chip, .icon-btn, .acts button, .pal li";
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest && e.target.closest(RIPPLE);
+  if (!el || el.disabled) return;
+  const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const size = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
+  const wave = h("span", "ripple");
+  wave.style.cssText = `width:${size}px;height:${size}px;left:${x - size / 2}px;top:${y - size / 2}px`;
+  el.classList.add("rippled"); el.appendChild(wave);
+  wave.addEventListener("animationend", () => wave.remove());
+  setTimeout(() => wave.remove(), 900);          // окно могло быть на паузе, и animationend не придёт
+}, { passive: true });
+
 /* ===================== тосты ===================== */
 function toast(text, level = "info", title) {
   const t = h("div", `toast ${level}`);
@@ -399,7 +413,7 @@ function renderPlugins() {
     box.appendChild(b);
   });
   const active = S.plugins.filter(p => p.enabled).reduce((a, p) => a + p.commands.length, 0);
-  $("#plugSub").textContent = `Плагинов: ${S.plugins.length} · активных команд: ${active} · свои плагины — в папке plugins/`;
+  $("#plugSub").textContent = `Плагинов: ${S.plugins.length} · активных команд: ${active}`;
   const q = plQuery.trim().toLowerCase();
   const list = S.plugins.filter(p => (plCat === "Все" || p.category === plCat) &&
     (!q || (p.title + " " + p.description + " " + p.category + " " + p.commands.map(c => c.phrases.join(" ") + c.description).join(" ")).toLowerCase().includes(q)));
@@ -696,7 +710,7 @@ function renderMemory() {
     const search = h("input", "txt"); search.placeholder = "Поиск по памяти"; search.style.cssText = "width:100%;margin:14px 0 0";
     search.oninput = debounce(() => { memQuery = search.value.toLowerCase(); renderFacts(); }, 90);
     const factsBox = h("div", "facts"); factsBox.id = "memFacts";
-    const factsCard = h("div", "sc"); const searchWrap = h("div", "", ""); searchWrap.style.cssText = "padding:0 24px"; searchWrap.appendChild(search);
+    const factsCard = h("div", "sc"); const searchWrap = h("div", "", ""); searchWrap.style.cssText = "padding:0 20px 14px"; searchWrap.appendChild(search);
     factsCard.append(addRow, searchWrap, factsBox);
     const warn = h("div", "off-note", "Память выключена: команды «запомни», «меня зовут…» не работают. Включи переключатель вверху."); warn.id = "memOff";
     body.append(h("h4", "", "Профиль"), (() => { const c = h("div", "sc"); c.append(warn, prof); return c; })(), h("h4", "", "Что я помню"), factsCard);
