@@ -15,3 +15,4 @@ import pytest
 def _no_real_voice(monkeypatch):
     from zeta.controller import Controller
     monkeypatch.setattr(Controller, "prepare_voice", lambda self: None)
+    monkeypatch.setenv("ZETA_OFFLINE", "1")          # плагин Gemini не должен ходить в сеть из тестов

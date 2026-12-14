@@ -27,6 +27,14 @@
     ctx.session                           словарь на время работы программы
     ctx.memory / ctx.memory_on            ДОЛГОВРЕМЕННАЯ память (профиль пользователя, факты) — переживает перезапуск
     ctx.config / ctx.plugin_config        настройки из config.json
+    ctx.setting(key)                      настройка плагина, заданная в интерфейсе (Plugin(settings=[…]))
+
+Настройки плагина (карточка плагина → «Настройки»):
+    Plugin("x", settings=[{"key": "token", "title": "Ключ", "type": "secret"}, …])   # type: text | secret | bool
+
+Запасной обработчик — вызывается, когда ни одна команда не подошла:
+    @plugin.fallback
+    def anything(ctx, text): …            # вернуть ответ, "" если всё уже выведено, или None — «не моё»
 """
 from __future__ import annotations
 
@@ -98,6 +106,14 @@ class Context:
     plugin_dir: Path | None = None
     plugin_config: dict = field(default_factory=dict)
     plugin_name: str = "plugin"
+    plugin: object = None
+
+    def setting(self, key: str):
+        """Значение из настроек плагина или значение по умолчанию из его объявления."""
+        saved = self.store.get("settings", {})
+        if key in saved:
+            return saved[key]
+        return next((s.get("default", "") for s in getattr(self.plugin, "settings", []) if s["key"] == key), None)
 
     def say(self, text: str, speech: str | None = None) -> None:
         self.assistant.say(text, speech=speech)
@@ -143,7 +159,9 @@ class Context:
 
 class Plugin:
     def __init__(self, name: str, description: str = "", version: str = "1.0", icon: str = "🧩",
-                 category: str = "Прочее", author: str = "Zeta", title: str = "") -> None:
+                 category: str = "Прочее", author: str = "Zeta", title: str = "", settings: list | None = None) -> None:
+        self.settings = list(settings or [])
+        self.fallback_func: Callable | None = None
         self.name = name
         self.title = title or name
         self.description = description
@@ -169,6 +187,10 @@ class Plugin:
                                           list(examples), atomic=atomic, meta=meta))
             return func
         return deco
+
+    def fallback(self, func: Callable) -> Callable:
+        self.fallback_func = func
+        return func
 
     @property
     def commands(self) -> list[Command]:

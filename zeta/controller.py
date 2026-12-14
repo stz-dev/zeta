@@ -215,10 +215,48 @@ class Controller:
                 "name": p.name, "title": p.title, "description": p.description, "icon": p.icon, "category": p.category,
                 "author": p.author, "version": p.version, "enabled": p.name not in disabled, "locked": p.name == "system",
                 "kind": p.kind, "builtin": p.builtin, "file": p.source_file.name if p.source_file else "",
+                "settings": self._plugin_fields(p),
                 "commands": [{"phrases": [x.raw for x in c.patterns], "description": c.description, "examples": len(c.examples),
                               "meta": c.meta} for c in p.commands],
             })
         return out
+
+    def _plugin_fields(self, p) -> list[dict]:
+        """Поля настроек плагина для интерфейса. Секреты (ключи API) в браузер не отдаются — только признак «задан»."""
+        if not p.settings:
+            return []
+        ctx = self.zeta.plugin_context(p.name)
+        out = []
+        for s in p.settings:
+            value = ctx.setting(s["key"])
+            secret = s.get("type") == "secret"
+            out.append({"key": s["key"], "title": s.get("title", s["key"]), "help": s.get("help", ""), "type": s.get("type", "text"),
+                        "value": "" if secret else value, "filled": bool(value)})
+        return out
+
+    def plugin_settings(self, name: str, values: dict) -> None:
+        """Сохранить настройки плагина в data/<плагин>.json. Пустой секрет — «не менять», null — удалить."""
+        p = self._find_plugin(name)
+        if p is None or not p.settings:
+            raise ValueError("у плагина нет настроек")
+        store = self.zeta.plugin_context(name).store
+        saved = dict(store.get("settings", {}))
+        for s in p.settings:
+            key = s["key"]
+            if key not in values:
+                continue
+            value = values[key]
+            if value is None:
+                saved.pop(key, None)
+            elif s.get("type") == "bool":
+                saved[key] = bool(value)
+            else:
+                value = str(value).strip()[:500]
+                if value or s.get("type") != "secret":
+                    saved[key] = value
+        store.set("settings", saved)
+        self.emit("toast", text=f"Настройки «{p.title}» сохранены", level="ok")
+        self.emit("plugins", plugins=self.plugins_info())
 
     def models_info(self) -> list[dict]:
         return [{"id": i, "title": m.title, "size_mb": m.size_mb, "installed": models.installed(i)} for i, m in models.MODELS.items()]

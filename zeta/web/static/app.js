@@ -461,8 +461,48 @@ function cardEl(p, i, open) {
     tools.append(mk("Удалить", () => confirmDialog(`Удалить «${p.title}»?`, "Файл плагина уйдёт в plugins/.deleted — его можно вернуть вручную.", "Удалить", () => api("/api/plugin/delete", { name: p.name })), "danger"));
     el.insertBefore(tools, el.querySelector(".cmds"));
   }
+  if ((p.settings || []).length) {
+    const need = p.settings.some(s => s.type === "secret" && !s.filled);
+    const b = h("button", "btn sm " + (need ? "primary" : "ghost"), need ? "⚙ Добавить ключ" : "⚙ Настройки");
+    b.onclick = e => { e.stopPropagation(); pluginSettings(p); };
+    let tools = $(".tools", el);
+    if (!tools) { tools = h("div", "tools"); el.insertBefore(tools, el.querySelector(".cmds")); }
+    tools.prepend(b);
+  }
   el.onclick = e => { if (!e.target.closest(".cmd, .tools")) el.classList.toggle("open"); };
   return el;
+}
+function pluginSettings(p) {
+  const m = $("#modal"); m.innerHTML = "";
+  const d = h("div", "dialog psettings");
+  d.appendChild(h("h3", "", esc(p.title)));
+  const fields = p.settings.map(s => {
+    const box = h("div", "pset");
+    let input;
+    if (s.type === "bool") {
+      input = sw(!!s.value, () => {});
+      const line = h("div", "pset-line", `<span>${esc(s.title)}</span>`); line.appendChild(input); box.appendChild(line);
+    } else {
+      input = txt(s.type === "secret" ? "" : s.value, s.type === "secret" && s.filled ? "сохранён — оставьте пустым, чтобы не менять" : "");
+      if (s.type === "secret") { input.type = "password"; input.autocomplete = "off"; }
+      box.append(h("label", "", esc(s.title)), input);
+    }
+    if (s.help) box.appendChild(h("small", "", esc(s.help)));
+    d.appendChild(box);
+    return { s, input };
+  });
+  const close = () => { m.classList.remove("show"); m.innerHTML = ""; };
+  const send = async values => { const r = await api("/api/plugin/settings", { name: p.name, values }); if (r.error) toast(r.error, "err"); else close(); };
+  const btns = h("div", "btns"), no = h("button", "btn ghost", "Отмена"), ok = h("button", "btn primary", "Сохранить");
+  no.onclick = close;
+  ok.onclick = () => send(Object.fromEntries(fields.map(({ s, input }) => [s.key, s.type === "bool" ? input.getAttribute("aria-checked") === "true" : input.value])));
+  const secrets = p.settings.filter(s => s.type === "secret" && s.filled);
+  if (secrets.length) {
+    const del = h("button", "btn danger", "Удалить ключ");
+    del.onclick = () => send(Object.fromEntries(secrets.map(s => [s.key, null])));
+    btns.appendChild(del);
+  }
+  btns.append(no, ok); d.appendChild(btns); m.appendChild(d); m.classList.add("show");
 }
 $("#plSearch").oninput = debounce(e => { plQuery = e.target.value; renderPlugins(); }, 90);
 $("#plReload").onclick = () => api("/api/plugins/reload");

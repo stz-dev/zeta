@@ -481,6 +481,13 @@ textarea.txt { height: auto; padding: 10px 14px; resize: vertical; min-height: 8
 .dialog li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 16px; border-radius: 4px; background: var(--container); }
 .dialog li span { color: var(--on-surface-dim); white-space: nowrap; }
 .dialog .btns { display: flex; justify-content: flex-end; gap: 8px; }
+.psettings { max-height: 86vh; overflow-y: auto; }
+.pset { margin-top: 16px; }
+.pset label { display: block; font-size: 12px; font-weight: 600; color: var(--on-surface-variant); margin-bottom: 6px; }
+.pset .txt { width: 100%; }
+.pset small { display: block; color: var(--on-surface-dim); font-size: 12px; margin-top: 6px; }
+.pset-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-weight: 600; }
+.psettings .btns { margin-top: 22px; }
 .picker .dialog { width: min(560px, 94vw); max-height: 80vh; display: flex; flex-direction: column; }
 .picker .list { overflow-y: auto; margin: 12px 0 4px; border-radius: var(--r-m); background: var(--container-low); }
 .picker .item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; cursor: pointer; }

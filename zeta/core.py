@@ -171,9 +171,41 @@ class Assistant:
         return n
 
     def _ctx(self, plugin_name: str) -> Context:
-        pl = next((p for p in self.plugins if p.name == plugin_name), None)
+        pl = next((p for p in self.all_plugins if p.name == plugin_name), None)
         return Context(self, self.config, getattr(pl, "path", None),
-                       self.config.get("plugins", {}).get(plugin_name, {}), plugin_name)
+                       self.config.get("plugins", {}).get(plugin_name, {}), plugin_name, pl)
+
+    def plugin_context(self, plugin_name: str) -> Context:
+        return self._ctx(plugin_name)
+
+    def run_phrase(self, phrase: str, skip_plugins: tuple = ()) -> bool:
+        """Выполнить готовую фразу только шаблонами (без запасных обработчиков). -> нашлась ли команда."""
+        for cmd, m in self.router.parse_all(phrase):
+            if cmd.plugin in skip_plugins:
+                continue
+            try:
+                self._execute(cmd, m.args, phrase, allow_skip=True)
+                return True
+            except Skip:
+                continue
+        return False
+
+    def _fallback(self, text: str) -> str | None:
+        """Ничего не подошло: спрашиваем плагины с запасным обработчиком. None — никто не взялся."""
+        for pl in self.plugins:
+            if not pl.fallback_func:
+                continue
+            try:
+                reply = pl.fallback_func(self._ctx(pl.name), text)
+            except Exception as e:  # noqa: BLE001
+                reply = f"Ошибка в плагине {pl.name}: {e}"
+            if reply is None:
+                continue
+            if reply:
+                self.say(str(reply), speech=getattr(reply, "speech", None))
+                self._record(Turn(text, None, {}, str(reply)))
+            return str(reply) or self.last_reply
+        return None
 
     # ---------- вывод ----------
     @property
@@ -484,6 +516,9 @@ class Assistant:
                 if "ноль" in str(e):
                     self.say(str(e))
                     return str(e)
+        reply = self._fallback(text)
+        if reply is not None:
+            return reply
         if skip_msg:
             self.say(skip_msg)
             return skip_msg

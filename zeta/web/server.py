@@ -199,6 +199,8 @@ class Handler(BaseHTTPRequestHandler):
             return c.set_setting(b["key"], b["value"])
         elif path == "/api/plugin":
             c.toggle_plugin(str(b["name"]), bool(b["enabled"]))
+        elif path == "/api/plugin/settings":
+            c.plugin_settings(str(b["name"]), dict(b["values"]))
         elif path == "/api/plugins/reload":
             c.reload_plugins()
         elif path == "/api/plugins/new":
